@@ -107,6 +107,12 @@ function DeveloperDashboardContent() {
         </div>
       )}
 
+      {stats.overdue_tasks > 0 && (
+        <div className="alert alert-warning" role="status">
+          Attention: You have <strong>{stats.overdue_tasks}</strong> overdue ticket(s) that need an update.
+        </div>
+      )}
+
       <section className="stats-grid" aria-label="Personal task metrics">
         <div className="stat-card">
           <div className="stat-label">My Projects</div>

@@ -12,6 +12,7 @@ from app.auth import hash_password
 from app.database import Base, get_db
 from app.main import app
 from app.models import User
+from app.rate_limit import auth_rate_limiter
 
 
 @pytest.fixture()
@@ -33,6 +34,8 @@ def db_session():
 
 @pytest.fixture()
 def client(db_session):
+    auth_rate_limiter.reset()
+
     def override_get_db():
         try:
             yield db_session

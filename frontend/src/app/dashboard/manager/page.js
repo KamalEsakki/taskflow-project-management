@@ -153,6 +153,12 @@ function ManagerDashboardContent() {
         </div>
       )}
 
+      {stats.in_review_tasks > 0 && (
+        <div className="alert alert-info" role="status">
+          Review Queue: <strong>{stats.in_review_tasks}</strong> ticket(s) submitted by developers are waiting for your review.
+        </div>
+      )}
+
       <section className="stats-grid" aria-label="Manager metrics">
         <div className="stat-card">
           <div className="stat-label">Assigned Projects</div>

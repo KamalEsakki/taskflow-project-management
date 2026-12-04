@@ -252,3 +252,36 @@ def test_task_assignment_idor_protection_and_activity_logs(client, seed_users):
     assert stats["total_tasks"] == 1
     assert stats["completed_tasks"] == 1
     assert stats["completion_percentage"] == 100.0
+
+
+def test_security_headers_httponly_cookie_and_rate_limiting(client, seed_users):
+    login_resp = client.post(
+        "/api/auth/login",
+        json={"email": "dev1@example.com", "password": "Dev@12345"},
+    )
+    assert login_resp.status_code == 200
+    assert login_resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert login_resp.headers.get("X-Frame-Options") == "DENY"
+    assert "taskflow_token" in login_resp.cookies
+
+    # Cookie-only authentication (no Authorization header)
+    me_resp = client.get("/api/auth/me")
+    assert me_resp.status_code == 200
+    assert me_resp.json()["email"] == "dev1@example.com"
+
+    # Logout clears cookie
+    logout_resp = client.post("/api/auth/logout")
+    assert logout_resp.status_code == 200
+    assert client.get("/api/auth/me").status_code == 401
+
+    # Exceed login rate limit (10 per minute)
+    for _ in range(9):
+        client.post(
+            "/api/auth/login",
+            json={"email": "dev1@example.com", "password": "wrong"},
+        )
+    throttled = client.post(
+        "/api/auth/login",
+        json={"email": "dev1@example.com", "password": "wrong"},
+    )
+    assert throttled.status_code == 429

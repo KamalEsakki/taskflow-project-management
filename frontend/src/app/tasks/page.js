@@ -27,6 +27,7 @@ function TasksContent() {
   const [priorityFilter, setPriorityFilter] = useState("");
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState("asc");
+  const [viewMode, setViewMode] = useState("list");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -189,6 +190,37 @@ function TasksContent() {
     }
   };
 
+  const handleExportCsv = () => {
+    const headers = ["Ticket", "Title", "Project", "Assignee", "Priority", "Status", "Est Hours", "Logged Hours", "Due Date"];
+    const escapeCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const rows = data.items.map((t) => [
+      t.ticket_key,
+      t.title,
+      t.project_name || `#${t.project_id}`,
+      t.assignee ? t.assignee.full_name : "Unassigned",
+      t.priority,
+      t.status,
+      t.estimated_hours,
+      t.logged_hours,
+      t.due_date,
+    ]);
+    const csv = [headers.map(escapeCell).join(","), ...rows.map((r) => r.map(escapeCell).join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "tasks-report.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const boardColumns = [
+    { key: "pending", label: "Pending" },
+    { key: "in_progress", label: "In Progress" },
+    { key: "in_review", label: "In Review" },
+    { key: "completed", label: "Completed" },
+  ];
+
   return (
     <div>
       <div className="page-header">
@@ -196,11 +228,32 @@ function TasksContent() {
           <h1 className="page-title">Tasks</h1>
           <p className="page-subtitle">Search, filter, prioritize, and track task deadlines.</p>
         </div>
-        {canManage && (
-          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-            + New Task
+        <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className={`btn btn-sm ${viewMode === "list" ? "btn-primary" : "btn-secondary"}`}
+            onClick={() => setViewMode("list")}
+          >
+            List View
           </button>
-        )}
+          <button
+            type="button"
+            className={`btn btn-sm ${viewMode === "board" ? "btn-primary" : "btn-secondary"}`}
+            onClick={() => setViewMode("board")}
+          >
+            Board View
+          </button>
+          {canManage && data.items.length > 0 && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={handleExportCsv}>
+              Export CSV
+            </button>
+          )}
+          {canManage && (
+            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+              + New Task
+            </button>
+          )}
+        </div>
       </div>
 
       <search>
@@ -289,6 +342,46 @@ function TasksContent() {
         <div className="loading-state">Loading tasks...</div>
       ) : data.items.length === 0 ? (
         <div className="card empty-state">No tasks match your current filters.</div>
+      ) : viewMode === "board" ? (
+        <div className="kanban-board" role="region" aria-label="Tasks Kanban board">
+          {boardColumns.map((col) => {
+            const colTasks = data.items.filter((t) => t.status === col.key);
+            return (
+              <div key={col.key} className="kanban-col">
+                <div className="kanban-col-header">
+                  <span>{col.label}</span>
+                  <span>{colTasks.length}</span>
+                </div>
+                {colTasks.length === 0 ? (
+                  <div style={{ fontSize: "0.82rem", color: "var(--text-subtle)", padding: "0.5rem 0" }}>
+                    No tickets
+                  </div>
+                ) : (
+                  colTasks.map((t) => (
+                    <article key={t.id} className="kanban-card">
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <Link href={`/tasks/${t.id}`} style={{ fontWeight: 700, fontFamily: "monospace", fontSize: "0.82rem" }}>
+                          {t.ticket_key}
+                        </Link>
+                        <StatusBadge value={t.priority} />
+                      </div>
+                      <Link href={`/tasks/${t.id}`} style={{ fontWeight: 600, fontSize: "0.92rem" }}>
+                        {t.title}
+                      </Link>
+                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                        {t.assignee ? t.assignee.full_name : "Unassigned"} &middot; {t.logged_hours}h / {t.estimated_hours}h
+                      </div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.78rem" }}>
+                        <span>Due {t.due_date}</span>
+                        {t.is_overdue && <StatusBadge value="overdue" />}
+                      </div>
+                    </article>
+                  ))
+                )}
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <div className="table-wrapper" tabIndex={0} role="region" aria-label="Tasks table">
           <table className="data-table">

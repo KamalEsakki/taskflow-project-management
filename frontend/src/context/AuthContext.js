@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiRequest, getStoredToken, setStoredToken } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
 
 const AuthContext = createContext(null);
 
@@ -12,17 +12,10 @@ export function AuthProvider({ children }) {
   const router = useRouter();
 
   const loadUser = useCallback(async () => {
-    const token = getStoredToken();
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
       const me = await apiRequest("/api/auth/me");
       setUser(me);
     } catch {
-      setStoredToken(null);
       setUser(null);
     } finally {
       setLoading(false);
@@ -38,7 +31,6 @@ export function AuthProvider({ children }) {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-    setStoredToken(res.access_token);
     setUser(res.user);
     return res.user;
   };
@@ -48,13 +40,16 @@ export function AuthProvider({ children }) {
       method: "POST",
       body: JSON.stringify({ full_name: fullName, email, password }),
     });
-    setStoredToken(res.access_token);
     setUser(res.user);
     return res.user;
   };
 
-  const logout = () => {
-    setStoredToken(null);
+  const logout = async () => {
+    try {
+      await apiRequest("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Clear local state even if request fails
+    }
     setUser(null);
     router.push("/login");
   };

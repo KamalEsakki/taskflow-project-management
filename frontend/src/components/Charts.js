@@ -1,6 +1,6 @@
 "use client";
 
-const CHART_COLORS = ["#64748b", "#0284c7", "#d97706", "#16a34a", "#dc2626"];
+const CHART_COLORS = ["#78716c", "#c2410c", "#d97706", "#15803d", "#b91c1c"];
 
 export function DonutChart({ title, data }) {
   const total = data.reduce((sum, item) => sum + item.count, 0);
@@ -16,7 +16,7 @@ export function DonutChart({ title, data }) {
       ) : (
         <div style={{ display: "flex", alignItems: "center", gap: "1.5rem", flexWrap: "wrap" }}>
           <svg width="144" height="144" viewBox="0 0 144 144" role="img" aria-label={title}>
-            <circle cx="72" cy="72" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="18" />
+            <circle cx="72" cy="72" r={radius} fill="none" stroke="#e7e2da" strokeWidth="18" />
             {data.map((item, idx) => {
               if (item.count === 0) return null;
               const segmentLength = (item.count / total) * circumference;
@@ -38,10 +38,10 @@ export function DonutChart({ title, data }) {
                 />
               );
             })}
-            <text x="72" y="69" textAnchor="middle" fontSize="20" fontWeight="700" fill="#0f172a">
+            <text x="72" y="69" textAnchor="middle" fontSize="20" fontWeight="700" fill="#1c1917">
               {total}
             </text>
-            <text x="72" y="88" textAnchor="middle" fontSize="11" fill="#64748b">
+            <text x="72" y="88" textAnchor="middle" fontSize="11" fill="#78716c">
               Total Tasks
             </text>
           </svg>
@@ -92,7 +92,7 @@ export function BarChart({ title, data }) {
                   <span>{item.label}</span>
                   <strong>{item.count}</strong>
                 </div>
-                <div style={{ height: 10, background: "#e2e8f0", borderRadius: 999, overflow: "hidden" }}>
+                <div style={{ height: 10, background: "#e7e2da", borderRadius: 999, overflow: "hidden" }}>
                   <div
                     style={{
                       width: `${widthPct}%`,

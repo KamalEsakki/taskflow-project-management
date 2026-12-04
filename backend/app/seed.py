@@ -15,13 +15,13 @@ def run_seed():
             return
 
         admin = User(
-            full_name="Karthik Raj",
+            full_name="Indhuja",
             email="admin@taskflow.com",
             password_hash=hash_password("Admin@123"),
             role="admin",
         )
         pm = User(
-            full_name="Priya Nair",
+            full_name="Subbu Lakshmi",
             email="pm@taskflow.com",
             password_hash=hash_password("Manager@123"),
             role="project_manager",

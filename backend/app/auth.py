@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import bcrypt
 import jwt
@@ -11,6 +11,7 @@ from app.models import User
 
 
 bearer_scheme = HTTPBearer(auto_error=False)
+COOKIE_NAME = "taskflow_token"
 
 
 def hash_password(password: str) -> str:
@@ -32,16 +33,21 @@ def create_access_token(user_id: int, role: str) -> str:
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    if credentials is None or not credentials.credentials:
+    token = None
+    if credentials is not None and credentials.credentials:
+        token = credentials.credentials
+    elif request.cookies.get(COOKIE_NAME):
+        token = request.cookies.get(COOKIE_NAME)
+
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication credentials were not provided",
         )
-
-    token = credentials.credentials
     try:
         payload = jwt.decode(
             token,

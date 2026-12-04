@@ -1,18 +1,45 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.auth import create_access_token, get_current_user, hash_password, verify_password
+from app.auth import (
+    COOKIE_NAME,
+    create_access_token,
+    get_current_user,
+    hash_password,
+    verify_password,
+)
+from app.config import settings
 from app.database import get_db
 from app.models import User
+from app.rate_limit import auth_rate_limiter
 from app.schemas import LoginRequest, ProfileUpdate, TokenResponse, UserOut, UserRegister
 
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
+def _set_auth_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=False,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
+
+
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: UserRegister, db: Session = Depends(get_db)):
-    """Register a new developer account and return an access token."""
+def register(
+    payload: UserRegister,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Register a new developer account, set HttpOnly auth cookie, and return token."""
+    auth_rate_limiter.check(request, scope="register")
+
     existing = db.query(User).filter(User.email == payload.email.lower()).first()
     if existing:
         raise HTTPException(
@@ -32,12 +59,20 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
     db.refresh(user)
 
     token = create_access_token(user.id, user.role)
+    _set_auth_cookie(response, token)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    """Authenticate user credentials and issue a JWT token."""
+def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """Authenticate user credentials, set HttpOnly auth cookie, and issue a JWT token."""
+    auth_rate_limiter.check(request, scope="login")
+
     user = db.query(User).filter(User.email == payload.email.lower()).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
@@ -51,7 +86,15 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         )
 
     token = create_access_token(user.id, user.role)
+    _set_auth_cookie(response, token)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
+
+
+@router.post("/logout", status_code=status.HTTP_200_OK)
+def logout(response: Response):
+    """Clear the HttpOnly authentication cookie."""
+    response.delete_cookie(key=COOKIE_NAME, path="/")
+    return {"detail": "Logged out successfully"}
 
 
 @router.get("/me", response_model=UserOut)
